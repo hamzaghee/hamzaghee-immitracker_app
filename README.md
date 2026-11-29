@@ -148,6 +148,66 @@ Express Entry only. The demo ships a synthetic sample of each tracker;
 regenerate the citizenship one with
 `node server/demo/generate-citizenship-sample.mjs`.
 
+## Spousal Sponsorship reports
+
+Exports from the **Consolidated Spousal Sponsorship Tracker** are recognised the
+same way (`server/src/pipeline/detect.js`). One field id is shared with Express
+Entry (its "Current Status" is Spousal's "Nationality"), but a spousal export
+matches about 30 spousal ids against that one, so detection is unaffected.
+
+The rules behind the report's figures:
+
+- **Inland and Outland are always measured separately.** They are different
+  processes: for applications since 2023 the median to approval is about 150
+  days Outland and 450 Inland. Every timing figure, chart and AI finding is per
+  stream; nothing blends the two.
+- **The finish line is approval**: the "Portal 2 Email / PPR Date". When it is
+  blank, the first later date filled in stands in: stamped passport, then
+  landing or eCoPR (whichever came first). The report says how many cases were
+  measured to each. PPR is approval, not permanent residence.
+- **Milestones are measured from submission**, not from each other. IRCC runs
+  steps in parallel (hundreds of Outland cases had their medical request before
+  sponsor approval), so the step-by-step charts are *milestone strips*: a dot at
+  the median day each milestone is reached, ending at approval.
+- **Medians, not averages.** The tiles also show the average for reference.
+- **"DM" (decision made)**, a retired status still on some cases, counts as
+  approved. Refusals are rare (7 of 2,632 cases), so they are a count only.
+- **Still waiting**: unfinished cases and how long they have waited, measured to
+  the last date in the data. In a recent period the approved cases are mostly
+  the quick ones, so this is the other half of the picture. The report also
+  counts how many unfinished cases the tracker marks Inactive (no update in 50
+  days), since some of those have probably finished without saying so.
+- Extreme durations are judged within each stream, by the same rule as the
+  other reports. Groups need 5 approved cases. No processing time is broken
+  down by month, and nothing is compared with IRCC estimates.
+
+The filters are Inland/Outland and the principal applicant's visa office, and
+the period (default 24 months, since an Inland case takes over a year) is on
+the *Application Submitted* date. Regenerate the demo sample with
+`node server/demo/generate-spousal-sample.mjs`.
+
+The AI fact check has three code rules added for this report: a figure from a
+per-stream finding must name its stream, a median may not be called an average,
+and PPR or Portal 2 may not be described as permanent residence.
+
+## Pulling a tracker from the website
+
+The tracker pages serve their cases to a signed-in browser, 100 at a time, from
+`/ca/trackers/<tracker-slug>/cases?start=N`; without a `filter` parameter that
+includes the cases the site marks Inactive. Saved as
+`{ columns, values }` (the columns come from the page's `data-tracker`
+attribute), a pull converts to the export format the app reads:
+
+```bash
+node server/scripts/convert-tracker-pull.mjs pull.json spousal_cases.json
+```
+
+The website formats values for display, so the script turns them back: dates to
+`{"$date": …}` at UTC midnight, country names to codes, the username pair to
+`username` and `_slugs`. The site's Active/Inactive flag is kept as
+`activity`. Checked against a database export of the same tracker: all 22,411
+overlapping values agree.
+
 ## Tests
 
 ```bash
@@ -155,10 +215,11 @@ cd server && npm test
 ```
 
 The tests run on the synthetic sample datasets in `server/demo/`, so they need
-no real export, no network and no API key. They cover both report pipelines
+no real export, no network and no API key. They cover all three report pipelines
 (counts that must add up, filters that must keep only what was chosen, findings
 whose figures must come from their own facts), the rules agreed for the
-Citizenship report, and every rule of the AI fact check, each with a passage
+Citizenship and Spousal reports, the website-pull converter, and every rule of
+the AI fact check, each with a passage
 that must be removed and one that must be kept. Periods are fixed dates, never
 relative to today, so results do not drift as the calendar moves.
 
@@ -411,6 +472,20 @@ run through a colorblind-safety validator and passes every gate in both light
 and dark mode. Because three light-mode series colours fall below 3:1 contrast
 against the surface, **every chart has a table-view twin** (the `Chart` /`Table`
 toggle on each card), so no value is reachable by colour alone.
+
+The downloaded HTML has the dashboard's tooltips too. It is the same document
+the PDF is printed from, so the hover text lives in the markup: an SVG
+`<title>` on every chart mark, a `title` attribute on each process-line stage.
+One small inline script (`server/src/report/interactive.js`) turns those into
+styled tooltips in the browser. The PDF renderer runs with JavaScript off, so
+the script never runs there, and wherever scripts are blocked the browser's
+native tooltip still shows the same text.
+
+The script only ever sets text (`textContent`), never HTML, since the labels
+come from tracker data. The document's Content-Security-Policy allows that one
+script by its SHA-256 hash, no other script, and no network request at all. The
+tests check the script is the approved one, fetches nothing, and that a hostile
+label stays inert text.
 
 Stream colours are fixed per stream, not assigned by rank, so changing the
 filter never repaints a stream that survives it.

@@ -11,6 +11,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { relabelRows } from '../src/pipeline/relabel.js';
 import { relabelCitizenship } from '../src/pipeline/citizenship/relabel.js';
+import { relabelSpousal } from '../src/pipeline/spousal/relabel.js';
 
 const demoDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../demo');
 
@@ -22,3 +23,6 @@ let ee;
 let cz;
 export const expressEntryRecords = () => (ee ??= relabelRows(readSample('sample-dataset.json')));
 export const citizenshipRecords = () => (cz ??= relabelCitizenship(readSample('citizenship-sample-dataset.json')));
+
+let sp;
+export const spousalRecords = () => (sp ??= relabelSpousal(readSample('spousal-sample-dataset.json')));

@@ -22,13 +22,13 @@ const Stage = ({ stage, as: Tag = 'li', className = 'stage' }) => (
  * Express Entry by default; Citizenship passes its own `data` (no Refused
  * marker) and `note`.
  */
-export default function ProcessLine({ summary, insight, data, note = PROCESS_NOTE }) {
+export default function ProcessLine({ summary, insight, data, note = PROCESS_NOTE, title = 'Where applications are now' }) {
   const { stages, refused, other } = data || processStages(summary);
   if (!stages.length) return null;
 
   return (
     <section className="card process-card" aria-label="Applications by stage">
-      <h3 className="card-title">Where applications are now</h3>
+      <h3 className="card-title">{title}</h3>
       <div className="process">
         <ol className="process-line">
           {stages.map((st) => (

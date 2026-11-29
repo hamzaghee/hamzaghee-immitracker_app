@@ -21,6 +21,7 @@ import ChartCard from './components/ChartCard.jsx';
 import StatTile from './components/StatTile.jsx';
 import ProcessLine from './components/ProcessLine.jsx';
 import CitizenshipReport from './components/CitizenshipReport.jsx';
+import SpousalReport from './components/SpousalReport.jsx';
 import { streamColor, fmt } from './components/primitives.jsx';
 import logo from '@shared/brand/immitracker-logo.svg';
 import {
@@ -286,6 +287,17 @@ export default function App() {
       {result.notice ? <p className="note-banner">{result.notice}</p> : null}
     </>
   );
+
+  // Spousal has its own summary shape and layout.
+  if (config?.reportType === 'spousal-sponsorship') {
+    return (
+      <div className="app">
+        {header}
+        {reportBar}
+        <SpousalReport result={result} overrides={overrides} onChange={setOverrides} />
+      </div>
+    );
+  }
 
   // Citizenship has its own summary shape and layout.
   if (config?.reportType === 'citizenship') {

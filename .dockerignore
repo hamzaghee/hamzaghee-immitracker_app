@@ -25,6 +25,11 @@ Immitracker*.json
 **/*export*.json
 **/Immitracker*.json
 
+# Local copies of the tracker exports (Express Entry, Citizenship, Spousal).
+# Nothing in the Dockerfile copies this folder, but without this line it is
+# still sent to the daemon as build context on every build.
+json data files
+
 # Archived copies of the project kept around for cleanup. Nothing in the build
 # needs them, and they carry their own copies of everything above.
 _to_delete

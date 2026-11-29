@@ -26,6 +26,7 @@ import {
   extraOmitted,
 } from '../../../shared/citizenshipReport.js';
 import { joinNotes } from '../../../shared/reportData.js';
+import { cspMeta, tooltipScript } from './interactive.js';
 import { hBar, lineChart, donut, stackedBar } from './charts.js';
 import {
   tile,
@@ -154,6 +155,7 @@ export function renderCitizenshipHtml({ summary, sections = [], config = {}, not
 <html lang="en">
 <head>
 <meta charset="utf-8">
+${cspMeta}
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light">
 <title>Citizenship Processing Insights</title>
@@ -169,6 +171,7 @@ ${milestonesSection(summary, insightFor)}
 ${analysisSection(sections)}
 ${chartsSection(summary, P, insightFor)}
 </div>
+${tooltipScript}
 </body>
 </html>`;
 }

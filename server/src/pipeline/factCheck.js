@@ -58,6 +58,49 @@ const WIDENED =
 /** PPR described as permanent residence: "from submission to permanent residence". */
 const PPR_AS_PR = /\b(?:submission|application|applying|submitted)\s+(?:to|until)\s+(?:permanent\s+residen\w*|PR)\b/i;
 
+/** Approval described as permanent residence: "PPR means permanent residence". */
+const APPROVAL_AS_PR =
+  /\b(?:PPR|Portal\s*2|approval)\s+(?:is|means|marks|grants?|confirms?|gives?)\s+(?:you\s+)?(?:permanent\s+residen\w*|PR)\b/i;
+
+/**
+ * A median called an average. The Spousal report gives medians only, so its
+ * sources name no average at all; a passage that says "average" there is
+ * quoting a figure as something it is not. Sources that do carry averages
+ * (Express Entry, Citizenship) are left alone.
+ */
+const AVERAGE_WORD = /\b(?:average[ds]?|on average|mean)\b/i;
+
+function keysIn(value, out = []) {
+  if (Array.isArray(value)) value.forEach((v) => keysIn(v, out));
+  else if (value && typeof value === 'object') {
+    for (const [k, v] of Object.entries(value)) {
+      out.push(k);
+      keysIn(v, out);
+    }
+  }
+  return out;
+}
+
+function medianCalledAverage(text, sources) {
+  const keys = keysIn((sources || []).map((src) => src?.facts ?? src));
+  const medians = keys.some((k) => /median/i.test(k));
+  const averages = keys.some((k) => /average|mean/i.test(k));
+  return medians && !averages ? text.match(AVERAGE_WORD) : null;
+}
+
+/**
+ * A finding asked within one stream (Spousal: Inland or Outland) whose
+ * passage never says which. The two take very different times, so a figure
+ * without its stream reads as true of both.
+ */
+function missingStream(text, cited, findingsById) {
+  for (const id of cited) {
+    const stream = findingsById.get(id)?.facts?.stream;
+    if (stream && !new RegExp(`\\b${escapeRe(stream)}\\b`, 'i').test(text)) return stream;
+  }
+  return null;
+}
+
 /**
  * A comparison that names the other side but gives it no figure: "British
  * Columbia took 206 days, compared with Nova Scotia." Nothing in it is false,
@@ -117,8 +160,10 @@ function directionError(text, sides) {
 export function numbersIn(text) {
   const out = [];
   const re = /\d[\d,]*(?:\.\d+)?/g;
+  // "Portal 1" and "Portal 2" are names of Spousal steps, not figures.
+  const named = String(text ?? '').replace(/\bPortal\s*[12]\b/gi, 'Portal');
   let m;
-  while ((m = re.exec(String(text ?? ''))) !== null) {
+  while ((m = re.exec(named)) !== null) {
     // "1,021" is one number; "3,5" in a list is two, but that is not how
     // figures are written in this report.
     const v = Number(m[0].replace(/,/g, ''));
@@ -228,6 +273,11 @@ export function mechanicalCheck(items, findingsById) {
         reject(item, `widens a two-group comparison ("${widened[0]}")`);
         continue;
       }
+      const noStream = missingStream(text, cited, findingsById);
+      if (noStream) {
+        reject(item, `gives a ${noStream} figure without saying it is ${noStream}`);
+        continue;
+      }
       item.findingIds = cited;
     }
     const stray = unsupportedNumbers(text, item.sources);
@@ -243,6 +293,16 @@ export function mechanicalCheck(items, findingsById) {
     const asPr = text.match(PPR_AS_PR);
     if (asPr) {
       reject(item, `describes PPR as permanent residence ("${asPr[0]}")`);
+      continue;
+    }
+    const approvalPr = text.match(APPROVAL_AS_PR);
+    if (approvalPr) {
+      reject(item, `describes approval as permanent residence ("${approvalPr[0]}")`);
+      continue;
+    }
+    const average = medianCalledAverage(text, item.sources);
+    if (average) {
+      reject(item, `calls a median an average ("${average[0]}")`);
       continue;
     }
     const multiple = text.match(SPEED_MULTIPLE);

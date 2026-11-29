@@ -102,3 +102,48 @@ test('removes a passage placed under a chart its findings do not belong to', () 
 test('removes a passage citing no known finding', () => {
   assert.match(check('CEC cases took 123 days.', { ...cite, findingIds: ['made-up'] }), /no known finding/);
 });
+
+/* ---------------- Spousal ---------------- */
+
+const outlandGap = {
+  id: 'office-gap-outland',
+  chart: 'steps-office',
+  keyFigures: [250, 124],
+  facts: { stream: 'Outland', slowerGroupMedianDays: 250, fasterGroupMedianDays: 126, daysLonger: 124 },
+  sides: [
+    { names: ['London'], dir: 'slow' },
+    { names: ['Sydney'], dir: 'fast' },
+  ],
+};
+const spCite = {
+  findingIds: ['office-gap-outland'],
+  chart: 'steps-office',
+  findings: [outlandGap],
+  sources: [{ statement: '', facts: outlandGap.facts }],
+};
+
+test('keeps a spousal passage that names its stream and calls a median a median', () => {
+  assert.equal(check('Outland cases through London took a median of 250 days, 124 days longer than Sydney at 126.', spCite), null);
+});
+
+test('removes a spousal figure that does not say which stream it is for', () => {
+  assert.match(check('Cases through London took a median of 250 days, 124 days longer than Sydney at 126.', spCite), /without saying it is Outland/);
+});
+
+test('removes a median called an average, but not where the source has averages', () => {
+  assert.match(check('Outland cases through London averaged 250 days, 124 days longer than Sydney at 126.', spCite), /median an average/);
+  assert.match(check('On average, Outland cases through London took 250 days, against 126 through Sydney.', spCite), /median an average/);
+  // Express Entry and Citizenship sources carry averages, so the word is right there.
+  assert.equal(check('CEC cases took 123 days on average.', { sources: [{ facts: { averageDays: 123 } }] }), null);
+});
+
+test('removes approval described as permanent residence', () => {
+  assert.match(check('For Outland couples, PPR means permanent residence after 126 days.', { sources: [{ x: 126 }] }), /approval as permanent residence/);
+  assert.match(check('Portal 2 confirms PR for Inland couples.', { sources: [{}] }), /approval as permanent residence/);
+  assert.equal(check('PPR comes first; permanent residence follows at landing.', { sources: [{}] }), null);
+});
+
+test('reads "Portal 2" as a name, not a figure', () => {
+  assert.deepEqual(numbersIn('Inland couples got their Portal 2 email after 450 days.'), [450]);
+  assert.equal(check('Inland couples got their Portal 2 email after 450 days.', { sources: [{ x: 450 }] }), null);
+});

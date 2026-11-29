@@ -20,21 +20,29 @@ const PRESETS = [
   { months: 6, label: '6m' },
   { months: 12, label: '12m' },
   { months: 18, label: '18m' },
+  { months: 24, label: '24m' },
 ];
 
 /** The date each report type's period filters on. */
 const PERIOD_FIELD = {
   'express-entry': 'Submitted',
   citizenship: 'Application Sent',
+  'spousal-sponsorship': 'Application Submitted',
 };
+
+/**
+ * Spousal defaults to two years: an Inland case takes over a year, so a
+ * shorter window would hold almost no finished Inland cases.
+ */
+const DEFAULT_MONTHS = { 'spousal-sponsorship': 24 };
 
 /**
  * Report Configuration — the app's entry screen.
  *
  * Report type drives what else appears: Express Entry filters by stream,
- * Citizenship by application type and province. The period filters on the
- * Submitted date for Express Entry and the Application Sent date for
- * Citizenship.
+ * Citizenship by application type and province, Spousal Sponsorship by
+ * Inland/Outland and visa office. The period filters on each tracker's own
+ * application date (see PERIOD_FIELD).
  *
  * Each dataset comes from one tracker, and a report type only runs on its own
  * tracker's export. So choosing a report type picks a matching dataset, and a
@@ -55,6 +63,8 @@ export default function ReportConfig({
   const [stream, setStream] = useState('all');
   const [applicationType, setApplicationType] = useState('all');
   const [province, setProvince] = useState('all');
+  const [spousalStream, setSpousalStream] = useState('all');
+  const [office, setOffice] = useState('all');
   const [from, setFrom] = useState(() => isoMonthsAgo(18));
   const [to, setTo] = useState(() => today());
 
@@ -75,6 +85,7 @@ export default function ReportConfig({
   const selectedType = types.find((t) => t.value === reportType);
   const isExpressEntry = reportType === 'express-entry';
   const isCitizenship = reportType === 'citizenship';
+  const isSpousal = reportType === 'spousal-sponsorship';
   const available = selectedType?.available !== false;
   const activeDataset = datasets.find((d) => d.id === dataset);
   const hasDataset = Boolean(dataset);
@@ -92,7 +103,19 @@ export default function ReportConfig({
       setApplicationType('all');
       setProvince('all');
     }
-  }, [isExpressEntry, isCitizenship]);
+    if (!isSpousal) {
+      setSpousalStream('all');
+      setOffice('all');
+    }
+  }, [isExpressEntry, isCitizenship, isSpousal]);
+
+  // A report type with its own default period gets it, unless the user has
+  // already picked a range of their own.
+  useEffect(() => {
+    const want = DEFAULT_MONTHS[reportType] ?? 18;
+    if (activePreset !== null && activePreset !== want) applyPreset(want);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [reportType]);
 
   // A dataset chosen or uploaded switches the report type to the one it can
   // produce. Keyed on the dataset only, so picking a type with no matching
@@ -180,6 +203,36 @@ export default function ReportConfig({
             </div>
           </>
         ) : null}
+
+        {isSpousal ? (
+          <>
+            <div className="field">
+              <label htmlFor="spousalStream">Inland or Outland</label>
+              <select
+                id="spousalStream"
+                value={spousalStream}
+                onChange={(e) => setSpousalStream(e.target.value)}
+                disabled={busy}
+              >
+                {(options?.spousalStreams || []).map((o) => (
+                  <option key={o.value} value={o.value}>
+                    {o.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="field">
+              <label htmlFor="office">Visa office</label>
+              <select id="office" value={office} onChange={(e) => setOffice(e.target.value)} disabled={busy}>
+                {(options?.visaOffices || []).map((o) => (
+                  <option key={o.value} value={o.value}>
+                    {o.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </>
+        ) : null}
       </div>
 
       {available ? (
@@ -245,7 +298,7 @@ export default function ReportConfig({
       ) : (
         <p className="coming-soon">
           <strong>{selectedType?.label} reports are not available yet.</strong> This build covers
-          Express Entry and Citizenship.
+          Express Entry, Citizenship and Spousal Sponsorship.
         </p>
       )}
 
@@ -258,7 +311,11 @@ export default function ReportConfig({
           onClick={() =>
             onSubmit({
               reportType,
-              ...(isCitizenship ? { applicationType, province } : { stream }),
+              ...(isCitizenship
+                ? { applicationType, province }
+                : isSpousal
+                  ? { spousalStream, office }
+                  : { stream }),
               from: from || undefined,
               to: to || undefined,
               datasetId: dataset,

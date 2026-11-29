@@ -30,6 +30,8 @@ export default function GroupedBarChart({ data, height = 240, suffix = 'd', anyS
   // Slot 2 = longest, slot 1 = shortest; muted when another programme is selected.
   const colorFor = (grp, i) => {
     if (anySelected && !grp.highlighted) return 'var(--baseline)';
+    // A value may bring its own colour (the Spousal timeline colours by stream).
+    if (grp.values[i]?.color) return grp.values[i].color;
     return i === 0 ? 'var(--series-2)' : 'var(--series-1)';
   };
 
