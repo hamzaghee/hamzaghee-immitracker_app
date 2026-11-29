@@ -35,6 +35,7 @@ import {
 } from '../../../shared/reportData.js';
 import { hBar, vBar, lineChart, donut, groupedBar } from './charts.js';
 import { FONT_FACE, LOGO_SVG } from './assets.js';
+import { cspMeta, tooltipScript, tooltipStyles } from './interactive.js';
 
 const sortedEntries = (obj) => Object.entries(obj || {}).sort((a, b) => b[1] - a[1]);
 
@@ -155,11 +156,16 @@ function milestonesSection(s, insightFor) {
  * Same structure as web/src/components/ProcessLine.jsx. Express Entry by
  * default; Citizenship passes its own stages (no Refused marker) and note.
  */
-export function processSection(s, insightFor, { data = processStages(s), note = PROCESS_NOTE, chart = CHART.process } = {}) {
+export function processSection(
+  s,
+  insightFor,
+  { data = processStages(s), note = PROCESS_NOTE, chart = CHART.process, title = 'Where applications are now' } = {}
+) {
   const { stages, refused, other } = data;
   if (!stages.length) return '';
   const stage = (st, tag = 'li', cls = 'stage') => `
-    <${tag} class="${cls} tone-${st.tone}">
+    <${tag} class="${cls} tone-${st.tone}" title="${esc(`${st.label}: ${fmt(st.count)} ${st.count === 1 ? 'case' : 'cases'} (${st.pct}%)`)}"
+      data-l="${esc(st.label)}" data-v="${esc(`${fmt(st.count)} ${st.count === 1 ? 'case' : 'cases'}`)}" data-s="${esc(`${st.pct}% of cases`)}">
       <span class="stage-track"><span class="stage-dot" style="width:${st.size}px;height:${st.size}px"></span></span>
       <span class="stage-count">${fmt(st.count)}</span>
       <span class="stage-label">${esc(st.label)}</span>
@@ -167,7 +173,7 @@ export function processSection(s, insightFor, { data = processStages(s), note = 
     </${tag}>`;
   const otherNote = other ? ` ${fmt(other)} cases have another or no status and are not shown.` : '';
   return `<section class="card">
-    <h3>Where applications are now</h3>
+    <h3>${esc(title)}</h3>
     <div class="process">
       <ol class="process-line">${stages.map((st) => stage(st)).join('')}</ol>
       ${refused ? stage(refused, 'div', 'stage process-aside') : ''}
@@ -285,6 +291,7 @@ function chartsSection(s, config, P, insightFor) {
 
 export const styles = (P) => `
   ${FONT_FACE}
+  ${tooltipStyles(P)}
   *{box-sizing:border-box}
   body{margin:0;background:${P.page};color:${P.textPrimary};
     font-family:'Mulish',system-ui,-apple-system,"Segoe UI",sans-serif;
@@ -388,6 +395,7 @@ export function renderReportHtml({ summary, sections = [], config = {}, notice =
 <html lang="en">
 <head>
 <meta charset="utf-8">
+${cspMeta}
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light">
 <title>${esc(config.programLabel || 'Express Entry')} Processing Insights</title>
@@ -403,6 +411,7 @@ ${analysisSection(sections)}
 <h2>Charts</h2>
 ${chartsSection(summary, config, P, insightFor)}
 </div>
+${tooltipScript}
 </body>
 </html>`;
 }

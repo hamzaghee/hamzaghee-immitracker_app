@@ -493,6 +493,33 @@ body {
   grid-row: span 3;
 }
 
+/* Spousal's four headline tiles stay on one row (two on a phone). */
+.tile-row.four {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+@media (max-width: 720px) {
+  .tile-row.four {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* Spousal shows each stream's tiles under its own heading. */
+.stream-head {
+  margin: var(--s-5) 0 var(--s-3);
+  font-size: var(--body-lg-size);
+  font-weight: 800;
+  color: var(--text-primary);
+}
+
+/* A stream's panel inside a Spousal milestone-strip card. */
+.panel-head {
+  margin: var(--s-4) 0 var(--s-1);
+  font-size: var(--body-m-size);
+  font-weight: 800;
+  color: var(--text-secondary);
+}
+
 .tile-note {
   display: flex;
   align-items: flex-start;

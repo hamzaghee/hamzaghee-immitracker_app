@@ -13,7 +13,7 @@ import { filterCitizenship, normaliseCitizenshipFilters } from '../src/pipeline/
 import { analyzeCitizenship, MIN_GROUP } from '../src/pipeline/citizenship/analyze.js';
 import { buildCitizenshipFindings } from '../src/pipeline/citizenship/findings.js';
 import { citizenshipComputedSections, CITIZENSHIP_WRITER } from '../src/pipeline/citizenship/insights.js';
-import { detectTracker } from '../src/pipeline/citizenship/detect.js';
+import { detectTracker } from '../src/pipeline/detect.js';
 import { unsupportedNumbers } from '../src/pipeline/factCheck.js';
 import { citizenshipRecords, readSample, PERIOD } from './helpers.js';
 

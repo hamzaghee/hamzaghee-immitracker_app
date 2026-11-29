@@ -52,6 +52,7 @@ import {
   assertDatasetMatches,
 } from './reports.js';
 import { listApplicationTypes, listProvinces } from './pipeline/citizenship/filters.js';
+import { listSpousalStreams, listVisaOffices } from './pipeline/spousal/filters.js';
 import { htmlToPdf, pdfAvailable, reapOrphanedBrowsers } from './report/pdf.js';
 import { costlyLimiters, pollLimiter, loginLimiter, trustProxySetting } from './rateLimit.js';
 import { isDemo, isProduction, publicConfig, APP_MODE } from './config.js';
@@ -113,7 +114,7 @@ function readDataset(query) {
 function assertExpressEntry(datasetId) {
   if (datasetTracker(datasetId) !== 'express-entry') {
     throw Object.assign(
-      new Error('This endpoint covers Express Entry datasets. Create a Citizenship report through /api/reports.'),
+      new Error('This endpoint covers Express Entry datasets. Create Citizenship and Spousal Sponsorship reports through /api/reports.'),
       { status: 400, code: 'DATASET_MISMATCH' }
     );
   }
@@ -241,6 +242,9 @@ app.get('/api/report-options', (_req, res) => {
     // Citizenship's filters in place of streams.
     applicationTypes: listApplicationTypes(),
     provinces: listProvinces(),
+    // Spousal's: Inland/Outland and the visa office.
+    spousalStreams: listSpousalStreams(),
+    visaOffices: listVisaOffices(),
     ...publicConfig(),
   });
 });

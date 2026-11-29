@@ -34,13 +34,19 @@ import { analyzeCitizenship } from './pipeline/citizenship/analyze.js';
 import { buildCitizenshipFindings } from './pipeline/citizenship/findings.js';
 import { citizenshipComputedSections, CITIZENSHIP_WRITER } from './pipeline/citizenship/insights.js';
 import { renderCitizenshipHtml } from './report/citizenshipHtml.js';
+import { F as SP } from './pipeline/spousal/fieldMap.js';
+import { filterSpousal, normaliseSpousalFilters } from './pipeline/spousal/filters.js';
+import { analyzeSpousal } from './pipeline/spousal/analyze.js';
+import { buildSpousalFindings } from './pipeline/spousal/findings.js';
+import { spousalComputedSections, SPOUSAL_WRITER } from './pipeline/spousal/insights.js';
+import { renderSpousalHtml } from './report/spousalHtml.js';
 
 const MAX_JOBS = Number(process.env.MAX_REPORT_JOBS) || 20;
 
 /** `tracker` is the export a report type runs on; see dataStore.js. */
 export const REPORT_TYPES = {
   'express-entry': { label: 'Express Entry', available: true, tracker: 'express-entry' },
-  'spousal-sponsorship': { label: 'Spousal Sponsorship', available: false, tracker: null },
+  'spousal-sponsorship': { label: 'Spousal Sponsorship', available: true, tracker: 'spousal' },
   citizenship: { label: 'Citizenship', available: true, tracker: 'citizenship' },
 };
 
@@ -76,6 +82,19 @@ const PROGRAMS = {
     writer: CITIZENSHIP_WRITER,
     render: renderCitizenshipHtml,
     noMatch: 'No cases match this configuration. Try widening the period, or choosing all provinces or application types.',
+  },
+  'spousal-sponsorship': {
+    // The period is on the date the application was submitted.
+    filter: (all, config) => {
+      const byPeriod = filterByWindow(all, { from: config.from, to: config.to, dateField: SP.submitted });
+      return { byPeriod, filtered: filterSpousal(byPeriod, config) };
+    },
+    analyze: (filtered) => analyzeSpousal(filtered, { excludeOutliers: true }),
+    findings: buildSpousalFindings,
+    computed: spousalComputedSections,
+    writer: SPOUSAL_WRITER,
+    render: renderSpousalHtml,
+    noMatch: 'No cases match this configuration. Try widening the period, or choosing both streams and all visa offices.',
   },
 };
 
@@ -159,6 +178,9 @@ export function normaliseConfig(body = {}) {
 
   if (reportType === 'citizenship') {
     return { ...common, ...normaliseCitizenshipFilters(body) };
+  }
+  if (reportType === 'spousal-sponsorship') {
+    return { ...common, ...normaliseSpousalFilters(body) };
   }
 
   const stream = body.stream || DEFAULT_STREAM_GROUP;
@@ -357,7 +379,9 @@ export const reportFilename = (job) => {
   const filters =
     c.reportType === 'citizenship'
       ? [c.applicationType, c.province].filter((v) => v && v !== 'all').map(slug)
-      : [c.stream];
+      : c.reportType === 'spousal-sponsorship'
+        ? [c.spousalStream, c.office].filter((v) => v && v !== 'all').map(slug)
+        : [c.stream];
   return [c.reportType, ...filters, new Date(job.meta?.generatedAt || Date.now()).toISOString().slice(0, 10)]
     .filter(Boolean)
     .join('-');

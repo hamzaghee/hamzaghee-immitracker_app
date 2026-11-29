@@ -22,7 +22,9 @@ import { relabelRows } from './pipeline/relabel.js';
 import { fieldToLabel } from './pipeline/fieldMap.js';
 import { relabelCitizenship } from './pipeline/citizenship/relabel.js';
 import { citizenshipFieldToLabel } from './pipeline/citizenship/fieldMap.js';
-import { detectTracker } from './pipeline/citizenship/detect.js';
+import { relabelSpousal } from './pipeline/spousal/relabel.js';
+import { spousalFieldToLabel, SPOUSAL_STATUS_FIELD, SPOUSAL_STREAM_FIELD } from './pipeline/spousal/fieldMap.js';
+import { detectTracker } from './pipeline/detect.js';
 import { isDemo } from './config.js';
 
 /**
@@ -41,6 +43,11 @@ const TRACKERS = {
     fields: citizenshipFieldToLabel,
     relabel: relabelCitizenship,
     statusField: 'xekim-tabom-koguk-liven-mepis-fegyc-fufyt-kanac-foxex',
+  },
+  spousal: {
+    fields: spousalFieldToLabel,
+    relabel: relabelSpousal,
+    statusField: SPOUSAL_STATUS_FIELD,
   },
 };
 
@@ -112,9 +119,13 @@ export function inspectPayload(parsed) {
       knownFields: known.length,
       matchedFields: matched.length,
       // The pipeline keys everything off these; without them nothing works.
-      // Citizenship has no streams.
+      // Citizenship has no streams; Spousal's are Inland and Outland.
       hasStream:
-        tracker === 'express-entry' ? seen.has('xidar-kiboc-feruv-vazum-dazul-noror-kemip-pagit-fixix') : null,
+        tracker === 'express-entry'
+          ? seen.has('xidar-kiboc-feruv-vazum-dazul-noror-kemip-pagit-fixix')
+          : tracker === 'spousal'
+            ? seen.has(SPOUSAL_STREAM_FIELD)
+            : null,
       hasStatus: seen.has(TRACKERS[tracker].statusField),
     },
   };
@@ -195,6 +206,7 @@ export function init() {
 
 export const DEMO_DATASET_ID = 'demo-sample';
 export const DEMO_CITIZENSHIP_DATASET_ID = 'demo-citizenship-sample';
+export const DEMO_SPOUSAL_DATASET_ID = 'demo-spousal-sample';
 
 /**
  * Loads the synthetic datasets the demo runs on, one per tracker.
@@ -207,6 +219,7 @@ function seedDemoDataset() {
   const samples = [
     { id: DEMO_DATASET_ID, file: 'sample-dataset.json', name: 'Sample dataset (synthetic)' },
     { id: DEMO_CITIZENSHIP_DATASET_ID, file: 'citizenship-sample-dataset.json', name: 'Sample dataset (synthetic)' },
+    { id: DEMO_SPOUSAL_DATASET_ID, file: 'spousal-sample-dataset.json', name: 'Sample dataset (synthetic)' },
   ];
   for (const { id, file, name } of samples) {
     const filePath = path.resolve(__dirname, '../demo', file);
@@ -328,7 +341,7 @@ const describe = (d) => ({
   cached: !!d.records,
 });
 
-/** The tracker a dataset came from: 'express-entry' or 'citizenship'. */
+/** The tracker a dataset came from: 'express-entry', 'citizenship' or 'spousal'. */
 export function datasetTracker(id) {
   const entry = datasets.get(id);
   if (!entry) throw Object.assign(new Error(`Unknown dataset: ${id}`), { status: 404 });

@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { uploadDataset, deleteDataset, clearDatasets } from '../api.js';
 import { fmt } from './primitives.jsx';
 
-const TRACKER_LABELS = { 'express-entry': 'Express Entry', citizenship: 'Citizenship' };
+const TRACKER_LABELS = { 'express-entry': 'Express Entry', citizenship: 'Citizenship', spousal: 'Spousal Sponsorship' };
 
 /**
  * Upload + dataset picker.
@@ -127,7 +127,7 @@ export default function DatasetControl({
         </div>
         <p className="hero-note">
           A JSON array of case objects — an object wrapping a <code>data</code> or{' '}
-          <code>records</code> array works too. Express Entry and Citizenship tracker exports are
+          <code>records</code> array works too. Express Entry, Citizenship and Spousal Sponsorship tracker exports are
           recognised and relabelled; everything else passes through untouched. Nothing is loaded until you upload.
         </p>
         {error ? <p className="dataset-msg error">{error}</p> : null}
@@ -204,7 +204,7 @@ export default function DatasetControl({
       {error ? <p className="dataset-msg error">{error}</p> : null}
       {unrecognised ? (
         <p className="dataset-msg warn">
-          None of the known Express Entry or Citizenship field ids were found in this file, so the
+          None of the known Express Entry, Citizenship or Spousal Sponsorship field ids were found in this file, so the
           charts will be empty. It parsed as JSON, but it does not look like a case export.
         </p>
       ) : null}
