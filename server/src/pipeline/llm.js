@@ -50,10 +50,14 @@ const normaliseModel = (m) => String(m || '').replace(/^models\//, '').trim();
  *   gemini-3.5-flash-lite     6/7, ~4s                     <- fallback 1
  *   gemini-3.1-flash-lite     4/7, ~2s, otherwise 503      <- fallback 2
  *   gemini-3.7-flash          2/7, ~110s, otherwise 503    <- fallback 3
- *   gemma-4-31b-it            0/7, 500 / 503 throughout
+ *   gemma-4-31b-it            0/7, 500 / 503 throughout (but see below)
  *   gemini-flash-latest       1/7, 503 or timeout
  *   gemini-2.5-*              404, no longer available to new keys
  *   gemini-pro-latest         429, no free-tier quota
+ *
+ * Gemma has since recovered: in November 2026 the Railway deployments, which
+ * run gemma-4-31b-it first, wrote a Spousal report with it, and the fact check
+ * fell back to gemini-3.5-flash-lite. One run, not a re-measurement.
  *
  * Override with LLM_MODEL; a "models/" prefix is accepted. With the openai
  * provider it is the name sent to the server and shown on the report; a
@@ -81,10 +85,17 @@ export const FALLBACK_MODELS = [
 const MODEL_CHAIN = [LLM_MODEL, ...FALLBACK_MODELS];
 
 /**
- * Overload signals — the only failures worth moving to the next model on. A
- * bad key (400/403) or retired model (404) fails the same way everywhere, so
- * those return at once rather than hiding a configuration error behind the
- * fallbacks.
+ * Failures worth moving to the next model on, and the ones that are not.
+ *
+ * Moved on from: an overloaded model (these statuses, a timeout, a dropped
+ * connection), and a model that answered but unusably: text that is not JSON,
+ * a reply cut short or blocked (finish reason other than STOP), or an empty
+ * one. Those are about one model's answer, and the next model may well give a
+ * good one.
+ *
+ * Not moved on from: a bad key (400/403) or retired model (404). Those fail the
+ * same way everywhere, so they return at once rather than hiding a
+ * configuration error behind the fallbacks.
  */
 const OVERLOAD_STATUSES = new Set([429, 500, 502, 503, 504]);
 
@@ -207,10 +218,10 @@ async function callOpenAiCompatible(model, prompt, schema, timeoutMs) {
     const choice = (await res.json())?.choices?.[0];
     const finish = choice?.finish_reason;
     if (!choice || (finish && finish !== 'stop')) {
-      return { ok: false, reason: `${model} returned no usable output (finish_reason: ${finish || 'none'})` };
+      return { ok: false, unusable: true, reason: `${model} returned no usable output (finish_reason: ${finish || 'none'})` };
     }
     const text = choice.message?.content || '';
-    if (!text.trim()) return { ok: false, reason: `${model} returned an empty response` };
+    if (!text.trim()) return { ok: false, unusable: true, reason: `${model} returned an empty response` };
     return { ok: true, text };
   } catch (err) {
     return fetchFailure(model, err);
@@ -218,8 +229,8 @@ async function callOpenAiCompatible(model, prompt, schema, timeoutMs) {
 }
 
 /**
- * One generateContent call. Never throws. `overloaded` marks the failures that
- * justify trying the next model.
+ * One generateContent call. Never throws. `overloaded` and `unusable` mark
+ * the failures that justify trying the next model.
  */
 async function callModel(model, prompt, schema, timeoutMs) {
   if (!IS_GOOGLE) return callOpenAiCompatible(model, prompt, schema, timeoutMs);
@@ -254,12 +265,13 @@ async function callModel(model, prompt, schema, timeoutMs) {
     if (!candidate || (finish && finish !== 'STOP')) {
       return {
         ok: false,
+        unusable: true,
         reason: `${model} returned no usable output (finishReason: ${finish || 'none'})`,
       };
     }
 
     const text = (candidate.content?.parts || []).map((p) => p.text || '').join('');
-    if (!text.trim()) return { ok: false, reason: `${model} returned an empty response` };
+    if (!text.trim()) return { ok: false, unusable: true, reason: `${model} returned an empty response` };
     return { ok: true, text };
   } catch (err) {
     // A timeout is how an overloaded model usually fails; a dropped connection
@@ -272,8 +284,8 @@ async function callModel(model, prompt, schema, timeoutMs) {
  * Runs a prompt down the model chain until one answers with parseable JSON.
  * Never throws.
  *
- * When a model is overloaded the next one is tried, silently: the caller only
- * learns which model answered.
+ * When a model is overloaded, or answers with something unusable, the next one
+ * is tried, silently: the caller only learns which model answered.
  *
  * @param {object} args
  * @param {string} args.prompt
@@ -287,6 +299,7 @@ export async function generateJson({ prompt, schema, deadline, timeoutMs = ATTEM
 
   let result;
   const tried = [];
+  const outcomes = [];
   for (const [i, model] of MODEL_CHAIN.entries()) {
     const remaining = deadline - Date.now();
     if (remaining < 5000) {
@@ -300,18 +313,22 @@ export async function generateJson({ prompt, schema, deadline, timeoutMs = ATTEM
       try {
         return { ok: true, json: parseJsonLoosely(result.text), model };
       } catch (err) {
-        return { ok: false, reason: `${model}: ${err.message}` };
+        // It answered, but not in JSON: another model may do better.
+        result = { ok: false, unusable: true, reason: `${model}: ${err.message}` };
       }
     }
-    if (!result.overloaded) break;
+    if (!result.overloaded && !result.unusable) break;
+    outcomes.push(result.overloaded ? 'busy' : 'unusable');
 
     const next = MODEL_CHAIN[i + 1];
     if (next) console.warn(`[llm] ${result.reason} — trying ${next}`);
   }
 
-  const reason =
-    result.overloaded && tried.length > 1
+  const chainFailed = (result.overloaded || result.unusable) && tried.length > 1;
+  const reason = !chainFailed
+    ? result.reason
+    : outcomes.every((o) => o === 'busy')
       ? `All ${tried.length} models were busy (${tried.join(', ')}). Last error: ${result.reason}`
-      : result.reason;
+      : `None of the ${tried.length} models gave a usable answer (${tried.join(', ')}). Last error: ${result.reason}`;
   return { ok: false, reason };
 }
