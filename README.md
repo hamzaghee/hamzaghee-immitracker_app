@@ -93,7 +93,7 @@ workload.
 | `GOOGLE_API_KEY` | Generative Language API key; without it the report still renders, minus the written commentary |
 | `GOOGLE_API_KEY_DEMO` | `docker compose` only: becomes the demo service's `GOOGLE_API_KEY`, so the demo never uses the production key. On other hosts, set the demo deployment's own `GOOGLE_API_KEY` instead |
 | `LLM_MODEL` | default `gemini-flash-lite-latest`; a `models/` prefix is accepted |
-| `LLM_FALLBACK_MODELS` | comma-separated models tried in order when the one before is overloaded; at most three; empty disables — see below |
+| `LLM_FALLBACK_MODELS` | comma-separated models tried in order when the one before is busy or answers unusably; at most three; empty disables — see below |
 | `LLM_USE_SCHEMA=0` | escape hatch only; Gemma **requires** the schema — see below |
 | `TRUST_PROXY` | set to `1` behind a proxy, or the rate limiter treats every visitor as one client |
 | `PUPPETEER_NO_SANDBOX` | set to `1` on Railway and most containers — see the sandbox note below |
@@ -218,10 +218,12 @@ The tests run on the synthetic sample datasets in `server/demo/`, so they need
 no real export, no network and no API key. They cover all three report pipelines
 (counts that must add up, filters that must keep only what was chosen, findings
 whose figures must come from their own facts), the rules agreed for the
-Citizenship and Spousal reports, the website-pull converter, and every rule of
-the AI fact check, each with a passage
-that must be removed and one that must be kept. Periods are fixed dates, never
-relative to today, so results do not drift as the calendar moves.
+Citizenship and Spousal reports, the website-pull converter, the safety of the
+downloaded report's tooltip script, and every rule of the AI fact check, each
+with a passage that must be removed and one that must be kept. The model
+fallback chain is tested against a stubbed API: which failures move on to the
+next model and which stop at once. Periods are fixed dates, never relative to
+today, so results do not drift as the calendar moves.
 
 The port was originally checked against a captured n8n run (1,061 records, every
 aggregate identical, August 2026). That check needed the n8n export and a real
@@ -310,15 +312,31 @@ Measured against this API with the real report prompt and schema, 7 runs each
 | `gemini-3.1-flash-lite` | 4/7, ~2s, otherwise 503 — fallback 2 |
 | `gemini-3.7-flash` | 2/7, ~110s, otherwise 503 or timeout — fallback 3 |
 | `gemini-flash-latest` | 1/7; 503 or timeout |
-| `gemma-4-31b-it`, `gemma-4-26b-a4b-it` | 0/7; 500, 503 or timeout throughout |
+| `gemma-4-31b-it`, `gemma-4-26b-a4b-it` | 0/7; 500, 503 or timeout throughout (but see below) |
 | `gemini-pro-latest` | 429 — no free-tier quota |
 | `gemini-2.5-flash`, `-flash-lite`, `-pro` | 404 — no longer available to new keys |
 
-When a model is overloaded — 429, 5xx, or no response within 60s — the next
-one in the chain is tried without any message to the user; the report's
-progress step records which model answered. The writer and the fact check
-share a four-minute budget. Other failures (bad key, retired model, malformed output) stop at
-once, so a configuration error is not hidden behind the fallbacks.
+Gemma has since recovered. The Railway deployments run `gemma-4-31b-it` first,
+with the three fallbacks above behind it. In November 2026 a Spousal report on
+the Railway demo was written by Gemma, and its fact check fell back to
+`gemini-3.5-flash-lite`, in 51 seconds all told. That is one run, not a
+re-measurement, so the table above stands as the October picture.
+
+The next model in the chain is tried, without any message to the user, when a
+model:
+
+- is **busy**: 429, a 5xx error, no response within 60s, or a dropped
+  connection; or
+- **answers unusably**: text that is not JSON, a reply cut short or blocked
+  (any finish reason other than `STOP`), or an empty reply. Another model may
+  well answer properly.
+
+The report's progress step records which model answered each call. The writer
+and the fact check share a four-minute budget. A bad key (400/403) or a retired
+model (404) stops at once instead, since every model would fail the same way
+and the fallbacks would only hide the configuration error. If every model in
+the chain fails, the reason given says whether they were all busy or whether
+none gave a usable answer.
 
 Three things worth knowing:
 
