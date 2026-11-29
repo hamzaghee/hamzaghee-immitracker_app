@@ -51,17 +51,8 @@ const TRACKERS = {
 const DEFAULT_TRACKER = 'express-entry';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const projectRoot = path.resolve(__dirname, '../..');
 
 export const UPLOAD_DIR = process.env.UPLOAD_DIR || path.resolve(__dirname, '../uploads');
-
-/**
- * Reference export path. The server does NOT load this — it exists so the
- * offline verification script (scripts/verify-against-pin.js) can find a local
- * export to re-run the pipeline over. Override with DATA_PATH.
- */
-export const DATA_PATH =
-  process.env.DATA_PATH || path.resolve(projectRoot, 'consolidated_eapr_active_cases.json');
 
 const MAX_CACHED = Number(process.env.MAX_CACHED_DATASETS) || 3;
 

@@ -31,6 +31,11 @@ services:
       # The demo's key is in .env too; keep it out of this container.
       GOOGLE_API_KEY_DEMO: ""
 
+    # Lets the app reach a model server running on this machine (LLM_PROVIDER=
+    # openai in .env). Docker Desktop provides the name already; Linux needs this.
+    extra_hosts: &hosts
+      - "host.docker.internal:host-gateway"
+
     ports:
       # Bound to loopback deliberately. Without the 127.0.0.1 prefix Docker
       # publishes on every interface, which would put the app — and any case
@@ -80,6 +85,8 @@ services:
       # demo runs without written commentary rather than borrowing prod's key.
       GOOGLE_API_KEY: ${GOOGLE_API_KEY_DEMO:-}
       GOOGLE_API_KEY_DEMO: ""
+
+    extra_hosts: *hosts
 
     ports:
       - "127.0.0.1:3002:3001"

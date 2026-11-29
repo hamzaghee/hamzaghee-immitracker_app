@@ -33,7 +33,7 @@ export default function PasswordGate({ onAuthenticated }) {
     <div className="gate">
       <form className="gate-card" onSubmit={submit}>
         <img className="gate-mark" src={logo} alt="Immitracker" />
-        <h1>Express Entry Processing Insights</h1>
+        <h1>Processing Insights</h1>
         <p className="hint">This instance is private. Enter the access password to continue.</p>
 
         <label htmlFor="password">Password</label>

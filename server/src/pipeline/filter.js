@@ -28,9 +28,8 @@ export function parseLooseDate(value) {
  * @param {string|Date} [options.to] explicit period end (inclusive)
  *
  * `from`/`to` describe the Report Configuration period and take precedence over
- * `months` when either is supplied. With neither present this behaves exactly as
- * it always has — `scripts/verify-against-pin.js` depends on that, so the
- * explicit-range path is strictly additive.
+ * `months` when either is supplied. With neither present this is the n8n
+ * workflow's rolling window, unchanged.
  */
 export function filterByWindow(records, options = {}) {
   const {

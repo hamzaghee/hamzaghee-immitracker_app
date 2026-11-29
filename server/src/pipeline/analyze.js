@@ -433,10 +433,9 @@ export function analyze(records, { comparisonRecords = records, excludeOutliers 
     /**
      * { IN: 'India', … } for the codes in the two maps above.
      *
-     * The maps stay keyed by code on purpose: verify-against-pin.js compares
-     * topCountriesOfResidence against n8n's pinned output, which uses codes.
-     * Display names ride alongside so charts, tables, the export and the AI
-     * fact sheet can all resolve them without breaking that comparison.
+     * The maps stay keyed by code, as the n8n workflow produced them, with
+     * display names alongside so charts, tables, the export and the AI fact
+     * sheet can all resolve them.
      */
     countryNames: countryNameMap(topCountries, topNationalities, processingByNationality),
     monthlyProcessingTimes,

@@ -7,7 +7,7 @@
   "scripts": {
     "start": "node --max-old-space-size=4096 src/index.js",
     "dev": "node --max-old-space-size=4096 --watch src/index.js",
-    "verify": "node --max-old-space-size=4096 scripts/verify-against-pin.js"
+    "test": "node --test \"test/**/*.test.js\""
   },
   "dependencies": {
     "cors": "^2.8.5",

@@ -253,9 +253,14 @@ function qNationalityBothEnds(ctx) {
       id: 'nationality-both-ends',
       chart: CZ_CHART.slowest,
       topic: 'Same nationality among the slowest and quickest',
-      statement: `Applicants from ${shared} appear among both the 5 slowest and the 5 quickest cases: ${slowest.days} days and ${quickest.days} days.`,
+      statement:
+        `Applicants from ${shared} appear among both the ${slowestCases.length} slowest and the ${quickestCases.length} quickest cases: ` +
+        `${slowest.days} days and ${quickest.days} days.`,
       facts: {
         nationality: shared,
+        // The list sizes are in the statement, so the fact check must find them here.
+        slowestListed: slowestCases.length,
+        quickestListed: quickestCases.length,
         ...dur('slowCase', slowest.days),
         ...dur('quickCase', quickest.days),
         slowestListedWithThisNationality: slowestCases.filter((c) => c.nationality === shared).length,

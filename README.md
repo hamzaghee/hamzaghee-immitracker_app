@@ -148,30 +148,24 @@ Express Entry only. The demo ships a synthetic sample of each tracker;
 regenerate the citizenship one with
 `node server/demo/generate-citizenship-sample.mjs`.
 
-## Verifying the port
-
-The workflow export carries `pinData` for the "Filter 18 months" node — a real
-captured n8n run. The verify script re-runs the ported pipeline over a local
-export and diffs the two:
+## Tests
 
 ```bash
-cd server && npm run verify
+cd server && npm test
 ```
 
-All 16 checks pass: 1,061 records in both, the same case set by `_slugs`, zero
-differing field values, and every aggregate identical.
+The tests run on the synthetic sample datasets in `server/demo/`, so they need
+no real export, no network and no API key. They cover both report pipelines
+(counts that must add up, filters that must keep only what was chosen, findings
+whose figures must come from their own facts), the rules agreed for the
+Citizenship report, and every rule of the AI fact check, each with a passage
+that must be removed and one that must be kept. Periods are fixed dates, never
+relative to today, so results do not drift as the calendar moves.
 
-Two things worth knowing about this check:
-
-- **The clock is pinned.** "Filter 18 months" is a rolling window, while
-  `pinData` is frozen, so on the system clock the two drift apart by one case
-  per boundary crossing. The script runs the filter against a fixed reference
-  instant (`2026-08-11T00:00Z`), derived by sweeping `now` until the pin
-  reproduced exactly. A failure is now a real regression, not a calendar
-  artifact. It still *reports* the live-clock difference for information.
-- **It needs a local export.** Since the server is upload-only, `DATA_PATH`
-  exists solely for this offline check. Point it elsewhere with
-  `DATA_PATH=... npm run verify`.
+The port was originally checked against a captured n8n run (1,061 records, every
+aggregate identical, August 2026). That check needed the n8n export and a real
+applicant export, and the app has since moved on from the workflow on purpose,
+so these tests replaced it.
 
 ## API
 
@@ -200,7 +194,7 @@ is healthy, there is simply nothing to analyse. The dashboard reads that as
 given dataset. The dashboard shows an `n8n default` badge whenever the current
 slice is that default, and `custom` otherwise.
 
-Further environment: `DATA_PATH`, `UPLOAD_DIR`, `MAX_UPLOAD_MB` (default 250),
+Further environment: `UPLOAD_DIR`, `MAX_UPLOAD_MB` (default 250),
 `MAX_CACHED_DATASETS` (default 3). See Deployment modes above for the rest.
 
 ## AI analysis
@@ -241,7 +235,7 @@ shown alongside: anything more than three interquartile ranges beyond the
 middle half of completed cases (`pipeline/outliers.js`, needs at least 20
 completed cases). They still count as cases. Each chart they would have changed
 says what was excluded, and the analysis can comment on them. `/api/summary`
-and `npm run verify` leave them in, so the n8n comparison is unchanged.
+leaves them in, as the n8n workflow did.
 
 ## Choosing a model
 
@@ -280,6 +274,31 @@ Three things worth knowing:
 
 Whatever happens here, the report still renders — the written commentary is the
 only part that depends on the model.
+
+## Using a local model
+
+The analysis can run on a model on your own machine instead of Gemini: any
+server with an OpenAI-compatible API (llama.cpp's `llama-server`, LM Studio,
+Ollama, vLLM). Set in `.env`:
+
+```
+LLM_PROVIDER=openai
+LLM_API_BASE=http://host.docker.internal:8080/v1   # http://127.0.0.1:8080/v1 outside Docker
+LLM_MODEL=Swift-1.5-Qwen3.8-27B                    # the name shown on the report
+LLM_ATTEMPT_TIMEOUT_MS=400000
+LLM_BUDGET_MS=900000
+```
+
+Both calls, the writer and the fact-check reviewer, then go to that server, and
+nothing is sent to Google. The output is held to the same JSON schema (sent as
+`response_format`) and passes the same fact check. Reasoning models are told not
+to think first (`LLM_THINKING=1` turns it back on), because thinking multiplies
+the time on a single GPU.
+
+Measured with Swift-1.5-Qwen3.8-27B (Q4_K_M) under llama.cpp, Citizenship
+sample, November 2026: about 55 s to write and 50 s to review, 10 of 11 passages
+kept. The timeouts above leave room for a larger report; the Gemini defaults
+(60 s per call, 4 minutes in total) are too short for a local model.
 
 ## Rate limiting
 
@@ -365,8 +384,7 @@ enough; 2 GB is comfortable.
 `getMonth()` on UTC-midnight timestamps. n8n ran in a UTC container so that was
 correct there, but the same code on a machine in `America/Toronto` rolls each
 date back into the previous month. `analyze.js` uses the UTC accessors, which
-reproduces the numbers n8n actually produced. `npm run verify` prints both
-bucketings so you can see the difference in your own timezone.
+reproduces the numbers n8n actually produced.
 
 **2. The three milestone charts are stat tiles.** The workflow rendered AOR→Meds,
 AOR→BIL and Meds→PPR as single-bar bar charts. A one-bar bar chart is just a

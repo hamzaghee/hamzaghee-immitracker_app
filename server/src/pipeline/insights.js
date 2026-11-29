@@ -32,8 +32,8 @@ import { CHART } from '../../../shared/reportData.js';
 
 export { probeLlm };
 
-/** Whole budget for both model calls, writer and reviewer. */
-const TOTAL_BUDGET_MS = 240000;
+/** Whole budget for both model calls, writer and reviewer. Raise with LLM_BUDGET_MS for a slower local model. */
+const TOTAL_BUDGET_MS = Number(process.env.LLM_BUDGET_MS) || 240000;
 /** The reviewer is not started with less than this left; the report fails closed instead. */
 const MIN_REVIEW_MS = 20000;
 

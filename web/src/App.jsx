@@ -198,11 +198,19 @@ export default function App() {
     [s, config]
   );
 
+  const pageTitle = phase === 'config' || !programLabel ? 'Processing Insights' : `${programLabel} Processing Insights`;
+
+  // The browser tab follows the report on screen, so a Citizenship report is
+  // not labelled Express Entry.
+  useEffect(() => {
+    document.title = `${pageTitle} — Immitracker`;
+  }, [pageTitle]);
+
   const header = (
     <header className="masthead">
       <div className="brand">
         <img className="brand-mark" src={logo} alt="Immitracker" />
-        <h1>{phase === 'config' || !programLabel ? 'Processing Insights' : `${programLabel} Processing Insights`}</h1>
+        <h1>{pageTitle}</h1>
       </div>
     </header>
   );

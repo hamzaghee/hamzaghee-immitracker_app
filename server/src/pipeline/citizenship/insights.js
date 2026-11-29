@@ -189,12 +189,14 @@ RULES
 - Mention it when a finding rests on few cases.
 - Use every term as the GLOSSARY defines it. The tracker records no refusals: never mention refusals or approval rates.
 - Name exactly the groups a finding compares. If it compares Ontario with Alberta, say "Alberta", never "other provinces" or "everyone else".
+- Every comparison gives a figure for both sides. Never end on "compared with [group]" or "compared with those who did not" without that side's number.
+- When you give case counts, put each one right after its own group's figure ("219 days across 8 cases"), never bunched at the end ("across 8 cases and 5 cases").
 - Never express a duration as a multiple ("twice as fast", "1.4 times longer"). Compare durations with the day figures, or the days difference when one is given.
 - Skip any finding a reader would see straight away from the chart, with nothing more to add. A few good notes beat many thin ones.
 
 WHAT TO WRITE
 1. executive_summary: two to four sentences from REPORT FACTS: cases submitted; how many have received a decision and how many are still in progress, with their percentages; and the average application to decision in days and months. Follow the definitions given.
-2. key_takeaways: the three to five most interesting findings in the whole report, one short headline sentence each, with the ids of the findings each one uses. Each names what it is about, states the key figure, and says what it is compared with.
+2. key_takeaways: the three to five most interesting findings in the whole report, one short headline sentence each, with the ids of the findings each one uses. Each names what it is about, states the key figure, and gives the figure for what it is compared with too ("[group] took [N] days to a decision, against [N] days in [group]", never "[N] days, compared with [group]"; the brackets are placeholders, as in STYLE below).
 3. chart_notes: at most one note per chart, one to three sentences, placed under the chart its findings belong to. Charts with findings: ${charts.length ? charts.map((c) => `${c} (${CHART_DESCRIPTIONS[c] || c})`).join('; ') : 'none'}.
 
 STYLE

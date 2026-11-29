@@ -10,7 +10,8 @@
  *      sit under the chart those findings belong to, state each finding's
  *      headline number, contain no number that is absent from its sources
  *      (rounding allowed), keep every comparison the right way round and
- *      between the right groups, never give a duration as a multiple, and —
+ *      between the right groups, give a figure for both sides of a
+ *      comparison, never give a duration as a multiple, and —
  *      where a finding involves nationality — offer no cause at all.
  *
  *   2. A separate model call, with its own prompt, acting as a reviewer. It
@@ -56,6 +57,23 @@ const WIDENED =
 
 /** PPR described as permanent residence: "from submission to permanent residence". */
 const PPR_AS_PR = /\b(?:submission|application|applying|submitted)\s+(?:to|until)\s+(?:permanent\s+residen\w*|PR)\b/i;
+
+/**
+ * A comparison that names the other side but gives it no figure: "British
+ * Columbia took 206 days, compared with Nova Scotia." Nothing in it is false,
+ * so the reviewer passed it, but the reader is left without the number the
+ * sentence promises. Each sentence that compares must state a figure after
+ * the comparison word.
+ */
+const COMPARE_WORD = /\b(?:compared\s+(?:with|to)|versus|vs\.?)(?=\s)/i;
+
+function danglingComparison(text) {
+  for (const sentence of String(text).split(/(?<=[.!?])\s+(?=[A-Z])/)) {
+    const m = sentence.match(COMPARE_WORD);
+    if (m && !/\d/.test(sentence.slice(m.index + m[0].length))) return sentence.trim();
+  }
+  return null;
+}
 
 const escapeRe = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
@@ -215,6 +233,11 @@ export function mechanicalCheck(items, findingsById) {
     const stray = unsupportedNumbers(text, item.sources);
     if (stray.length) {
       reject(item, `figures not in the data: ${stray.join(', ')}`);
+      continue;
+    }
+    const dangling = danglingComparison(text);
+    if (dangling) {
+      reject(item, `compares without giving the other side's figure ("${dangling}")`);
       continue;
     }
     const asPr = text.match(PPR_AS_PR);
