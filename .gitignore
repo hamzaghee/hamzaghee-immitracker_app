@@ -51,6 +51,10 @@ consolidated_eapr_active_cases.json
 # out of a repo that gets cloned to a host.
 Immitracker*.json
 
+# Local copies of the tracker exports (Express Entry, Citizenship, Spousal).
+# Real applicant records, so the whole folder stays out of version control.
+json data files/
+
 # Datasets uploaded through the dashboard land here at runtime.
 server/uploads/
 
